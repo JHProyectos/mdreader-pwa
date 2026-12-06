@@ -236,6 +236,14 @@ aside{
 }
 .filerow:hover .rm, .dirline:hover .rm, .rm:focus-visible{opacity:1}
 .rm:hover{color:var(--warm)}
+.dirsync{
+  flex:none; width:24px; font:inherit; font-size:14px; line-height:1; cursor:pointer;
+  border:none; background:none; color:var(--muted); padding:0;
+  opacity:0; transition:opacity .12s, color .12s;
+}
+.dirline:hover .dirsync, .dirsync:focus-visible{opacity:1}
+.dirsync:hover{color:var(--accent)}
+.dirsync:disabled{cursor:default; opacity:.4}
 .dirline{display:flex; align-items:stretch; border-radius:4px}
 .dirline:hover{background:var(--surface-2)}
 .dirrow{
@@ -1203,6 +1211,8 @@ const TEXTOS = {
     quitarTitle: "Quitar de la lista (no borra el archivo)",
     quitarCarpetaAria: nombre => "Quitar la carpeta " + nombre + " de la lista",
     quitarCarpetaTitle: "Quitar la carpeta de la lista (no borra nada del disco)",
+    actualizarCarpetaAria: nombre => "Actualizar la carpeta " + nombre,
+    actualizarCarpetaTitle: "Actualizar sólo esta carpeta: suma los archivos nuevos y saca los borrados",
     resultados: n => n ? n + (n === 1 ? " resultado" : " resultados") : "sin resultados",
     alertSinMd: "No encontré archivos .md en lo que elegiste.",
     alertNoLeidos: "No se pudo leer ninguno de los archivos elegidos.",
@@ -1447,6 +1457,8 @@ const TEXTOS = {
     quitarTitle: "Remove from the list (doesn't delete the file)",
     quitarCarpetaAria: name => "Remove the folder " + name + " from the list",
     quitarCarpetaTitle: "Remove the folder from the list (doesn't delete anything from disk)",
+    actualizarCarpetaAria: name => "Refresh the folder " + name,
+    actualizarCarpetaTitle: "Refresh only this folder: adds new files and removes deleted ones",
     resultados: n => n ? n + (n === 1 ? " result" : " results") : "no results",
     alertSinMd: "No .md files found in what you picked.",
     alertNoLeidos: "None of the selected files could be read.",
@@ -1682,6 +1694,10 @@ Si en la carpeta aparecen archivos nuevos, tocá **↻ Actualizar carpeta**, deb
 **Abrir carpeta**. En la computadora (Chrome o Edge) la relee sola: suma los
 nuevos, actualiza los que cambiaron y saca los que borraste. En el celular vuelve
 a abrir el selector: elegís la misma carpeta y confirmás.
+
+Si tenés varias carpetas abiertas y querés actualizar una sola, pasá el mouse por
+su nombre en la lista y tocá el **↻** que aparece al lado. La **×** de al lado la
+saca de la lista, sin borrar nada del disco.
 
 En pantallas chicas el panel lateral se esconde; el botón **☰** de la barra
 superior lo abre.
@@ -2579,6 +2595,10 @@ On a computer (Chrome or Edge) it re-reads the folder on its own: new files are
 added, changed ones updated and deleted ones removed. On a phone it opens the
 picker again: pick the same folder and confirm.
 
+If you have several folders open and want to refresh just one, hover over its
+name in the list and tap the **↻** that shows up next to it. The **×** beside it
+removes it from the list, without deleting anything from disk.
+
 On small screens the side panel is hidden; the **☰** button in the top bar
 opens it.
 
@@ -3470,7 +3490,10 @@ function registrarCarpetas(nombres, accesos = {}){
     if(accesos[nombre]){ ACCESO_CARPETAS[nombre] = accesos[nombre]; cambio = true; }
   }
   $("carpetaActualizar").hidden = !CARPETAS.length;
-  if(cambio) void guardarEstadoPersistido();
+  if(cambio){
+    drawFiles();  // para que aparezca el ↻ de la carpeta nueva
+    void guardarEstadoPersistido();
+  }
 }
 
 function abrirCarpeta(){
@@ -3488,15 +3511,21 @@ function abrirCarpeta(){
   })();
 }
 
-function actualizarCarpetas(){
-  const conAcceso = CARPETAS.filter(nombre => ACCESO_CARPETAS[nombre]);
+// Sin nombres relee todas las carpetas abiertas; con nombres, sólo esas (el ↻
+// de una carpeta en la lista lateral).
+let actualizandoCarpetas = false;
+function actualizarCarpetas(nombres = CARPETAS){
+  if(actualizandoCarpetas) return;
+  const conAcceso = nombres.filter(nombre => CARPETAS.includes(nombre) && ACCESO_CARPETAS[nombre]);
   // Sin acceso guardado (Android, o una carpeta abierta antes con el selector
   // clásico) no hay forma de releerla: se vuelve a abrir el selector.
   if(!conAcceso.length){ $("inFolder").click(); return; }
 
   void (async () => {
     const boton = $("carpetaActualizar");
+    actualizandoCarpetas = true;
     boton.disabled = true;
+    $("files").querySelectorAll(".dirsync").forEach(b => b.disabled = true);
     const archivos = [];
     const leidas = [];
     const fallidas = [];
@@ -3519,16 +3548,17 @@ function actualizarCarpetas(){
 
       // Lo que se borró de la carpeta también sale de la lista.
       const vigentes = new Set(archivos.map(f => f.webkitRelativePath));
-      const borrados = DOCS.filter(d =>
-        leidas.some(nombre => d.path.startsWith(nombre + "/")) && !vigentes.has(d.path));
-      for(const doc of borrados){
-        const i = DOCS.indexOf(doc);
-        if(i >= 0) removeDoc(i);
-      }
+      const borrados = [];
+      DOCS.forEach((d, i) => {
+        if(leidas.some(nombre => d.path.startsWith(nombre + "/")) && !vigentes.has(d.path)) borrados.push(i);
+      });
+      removeDocs(borrados);
 
       if(fallidas.length) alert(t("alertCarpetaNoDisponible", fallidas.join(", ")));
     }finally{
+      actualizandoCarpetas = false;
       boton.disabled = false;
+      $("files").querySelectorAll(".dirsync").forEach(b => b.disabled = false);
     }
   })();
 }
@@ -5655,6 +5685,11 @@ function htmlNodo(nodo){
           +   '<button type="button" class="dirrow" data-dir="'+esc(c.ruta)+'" aria-expanded="'+abierta+
               '" title="'+esc(c.ruta)+'"><span class="chev" aria-hidden="true">›</span>'+
               '<span class="dn">'+esc(c.nombre)+'</span><span class="dc">'+c.total+'</span></button>'
+          + (CARPETAS.includes(c.ruta)
+            ? '<button type="button" class="dirsync" data-sync-dir="'+esc(c.ruta)+'" aria-label="'+
+              esc(t("actualizarCarpetaAria", c.nombre))+'" title="'+esc(t("actualizarCarpetaTitle"))+'"'+
+              (actualizandoCarpetas ? " disabled" : "")+'>↻</button>'
+            : "")
           +   '<button type="button" class="rm" data-rm-dir="'+esc(c.ruta)+'" aria-label="'+
               esc(t("quitarCarpetaAria", c.nombre))+'" title="'+esc(t("quitarCarpetaTitle"))+'">&times;</button>'
           + '</div>'
@@ -5681,6 +5716,7 @@ function drawFiles(){
   box.querySelectorAll(".file").forEach(b => b.onclick = () => open(+b.dataset.i));
   box.querySelectorAll(".rm[data-rm]").forEach(b => b.onclick = () => removeDoc(+b.dataset.rm));
   box.querySelectorAll(".rm[data-rm-dir]").forEach(b => b.onclick = () => quitarCarpetaDeLista(b.dataset.rmDir));
+  box.querySelectorAll(".dirsync").forEach(b => b.onclick = () => actualizarCarpetas([b.dataset.syncDir]));
   box.querySelectorAll(".dirrow").forEach(b => b.onclick = () => {
     const ruta = b.dataset.dir;
     const abrir = b.getAttribute("aria-expanded") !== "true";
@@ -6252,7 +6288,7 @@ $("inFolder").onchange = async e => {
 
   registrarCarpetas(new Set(files.map(f => (f.webkitRelativePath || "").split("/")[0]).filter(Boolean)));
 };
-$("carpetaActualizar").onclick = actualizarCarpetas;
+$("carpetaActualizar").onclick = () => actualizarCarpetas();
 $("inFiles").onchange = e => {
   const files = [...e.target.files];
   e.target.value = "";

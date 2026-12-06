@@ -67,6 +67,10 @@ Si en la carpeta aparecen archivos nuevos, tocá **↻ Actualizar carpeta**, deb
 nuevos, actualiza los que cambiaron y saca los que borraste. En el celular vuelve
 a abrir el selector: elegís la misma carpeta y confirmás.
 
+Si tenés varias carpetas abiertas y querés actualizar una sola, pasá el mouse por
+su nombre en la lista y tocá el **↻** que aparece al lado. La **×** de al lado la
+saca de la lista, sin borrar nada del disco.
+
 En pantallas chicas el panel lateral se esconde; el botón **☰** de la barra
 superior lo abre.
 

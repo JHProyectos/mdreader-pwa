@@ -67,6 +67,10 @@ On a computer (Chrome or Edge) it re-reads the folder on its own: new files are
 added, changed ones updated and deleted ones removed. On a phone it opens the
 picker again: pick the same folder and confirm.
 
+If you have several folders open and want to refresh just one, hover over its
+name in the list and tap the **↻** that shows up next to it. The **×** beside it
+removes it from the list, without deleting anything from disk.
+
 On small screens the side panel is hidden; the **☰** button in the top bar
 opens it.
 
