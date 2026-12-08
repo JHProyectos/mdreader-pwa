@@ -2337,6 +2337,22 @@ mejorada, más abajo). Qué dice de cada cosa:
 | Gráficos | el tipo y el título y, de cada serie, sus valores si son pocos o, si son muchos, dónde empieza, dónde termina, el máximo, el mínimo y la tendencia; en una torta, el porcentaje de cada porción |
 | Imágenes | su texto descriptivo |
 
+Si una fórmula se dice mal, escribí cómo se pronuncia y el lector lee eso en
+vez de armarla solo. La descripción no se ve en pantalla. En un bloque va en una
+línea que empieza con `%voz:`; en una fórmula en línea, entre llaves y pegada
+detrás (`$x^2$ {voz: x cuadrado}`); y en un `$$...$$` de una sola línea, también
+detrás, con las llaves. Las fórmulas sin descripción se leen como siempre.
+
+```text
+$$
+%voz: ene menos dos por ene menos uno es igual a uno
+(n-2)(n-1) = 1
+$$
+```
+Para que algo se diga junto, o para marcar dónde la voz tiene que respirar,
+encerralo entre «comillas angulares» (`« »`): el lector no corta una frase larga
+adentro de ellas. Por ejemplo: `hasta ene mayúscula de «a sub eme por i griega de
+ene más eme», igual a`.
 El idioma de la voz sale del documento, no de la interfaz: un archivo en inglés
 se lee con una voz en inglés aunque el lector esté en español.
 
@@ -3236,6 +3252,23 @@ see below). What it says for each thing:
 | Charts | the type and title and, for each series, its values if there are few or, if there are many, where it starts, where it ends, the maximum, the minimum and the trend; for a pie, the percentage of each slice |
 | Images | their alt text |
 
+If a formula is said badly, write how it is pronounced and the reader says that
+instead of working it out itself. The description is not shown on screen. In a
+block it goes on a line that starts with `%voz:`; in an inline formula, in
+braces right after it (`$x^2$ {voz: x squared}`); and in a one-line `$$...$$`,
+also after it, with the braces. Formulas without a description are read as
+before.
+
+```text
+$$
+%voz: n minus two times n minus one equals one
+(n-2)(n-1) = 1
+$$
+```
+To make something be said together, or to mark where the voice should breathe,
+put it between «angle quotes» (`« »`): the reader never splits a long sentence
+inside them. For example: `up to capital n of «a sub m times y of n plus m»,
+equals`.
 The voice's language comes from the document, not the interface: a file in
 English is read by an English voice even if the reader is in Spanish.
 
@@ -3918,8 +3951,21 @@ const escAttr = s => esc(s).replace(/"/g, "&quot;");
 
 // El TeX original viaja en data-tex: una vez dibujada la fórmula ya no se
 // puede recuperar, y hace falta para decirla en voz alta.
-function renderMath(tex, display){
-  const dato = ' data-tex="' + escAttr(tex) + '"';
+// Cómo se dice la fórmula, escrito por quien arma el .md: va en data-voz, no se ve
+// y el texto a voz lo usa en lugar de armar la frase desde el TeX. En un bloque
+// son líneas "%voz: ..." (el % es un comentario de LaTeX, KaTeX las ignoraría);
+// en una fórmula en línea es "{voz: ...}" pegado a continuación.
+function renderMathBloque(lineas){
+  const dicho = [], tex = [];
+  for(const l of lineas){
+    const m = l.match(/^\s*%\s*voz:\s*(.*)$/i);
+    if(m) dicho.push(m[1].trim()); else tex.push(l);
+  }
+  return renderMath(tex.join(" "), true, dicho.join(" "));
+}
+
+function renderMath(tex, display, vozDicha){
+  const dato = ' data-tex="' + escAttr(tex) + '"' + (vozDicha ? ' data-voz="' + escAttr(vozDicha) + '"' : "");
   if(KATEX && window.katex){
     try{
       const html = katex.renderToString(tex, {
@@ -3953,6 +3999,9 @@ function inline(t){
   const keep = g => "" + (math.push(unesc(g)) - 1) + "";
   s = s.replace(/\\\((.+?)\\\)/g, (m,g)=>keep(g));
   s = s.replace(/(^|[^$\\])\$([^$\n]+)\$/g, (m,pre,g)=>pre+keep(g));
+  // "{voz: ...}" pegado a una fórmula en línea: cómo se dice (ver renderMathBloque).
+  const mathVoz = [];
+  s = s.replace(/(\d+)\s*\{voz:\s*([^{}]*?)\s*\}/g, (m,i,v)=>{ mathVoz[+i] = unesc(v); return "" + i + ""; });
 
   s = s.replace(/\*\*\*(.+?)\*\*\*/g,"<strong><em>$1</em></strong>");
   s = s.replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
@@ -3966,7 +4015,7 @@ function inline(t){
 
   s = s.replace(/\[\[([^\]]+)\]\]/g,'<code>$1</code>');
 
-  s = s.replace(/(\d+)/g,(m,i)=>renderMath(math[+i], false));
+  s = s.replace(/(\d+)/g,(m,i)=>renderMath(math[+i], false, mathVoz[+i]));
 
   s = s.replace(/(\d+)/g,(m,i)=>"<code>"+code[+i]+"</code>");
   return s;
@@ -4008,7 +4057,7 @@ function render(md, lineasOrigen){
       const lang = fence[2] || "";
 
       if(/^(math|latex|tex)$/i.test(lang)){
-        out.push(renderMath(body.join(" "), true));
+        out.push(renderMathBloque(body));
       } else if(/^mermaid$/i.test(lang)){
         out.push(renderDiagram(body.join("\n")));
       } else if(/^(grafico|chart)$/i.test(lang)){
@@ -4032,14 +4081,14 @@ function render(md, lineasOrigen){
       i++;
       while(i < L.length && !close.test(L[i])){ body.push(L[i]); i++; }
       i++;
-      out.push(renderMath(body.join(" "), true));
+      out.push(renderMathBloque(body));
       continue;
     }
 
-    const one = ln.match(/^\s*\\\[(.+?)\\\]\s*$/) || ln.match(/^\s*\$\$(.+?)\$\$\s*$/);
+    const one = ln.match(/^\s*\\\[(.+?)\\\](?:\s*\{voz:\s*(.+?)\s*\})?\s*$/) || ln.match(/^\s*\$\$(.+?)\$\$(?:\s*\{voz:\s*(.+?)\s*\})?\s*$/);
     if(one){
       flushPara(para);
-      out.push(renderMath(one[1], true));
+      out.push(renderMath(one[1], true, one[2]));
       i++; continue;
     }
 
@@ -6508,6 +6557,8 @@ const VOZ_FORMULA = String.fromCharCode(0xE000);
 const VOZ_FIN = String.fromCharCode(0xE001);
 const VOZ_RE_FORMULA = new RegExp(VOZ_FORMULA + "(\\d*)" + VOZ_FIN, "g");
 let vozFormulas = [];
+// Lo que dice cada una según el .md ("" si no trae descripción); mismo índice que vozFormulas.
+let vozFormulasVoz = [];
 // Las letras minúsculas que aparecen en las fórmulas del documento: sirven para
 // saber cuándo una mayúscula (H) se confundiría con su minúscula (h).
 let vozGemelas = new Set();
@@ -6582,6 +6633,7 @@ function vozTextoDe(nodo){
     if(n.nodeType !== 1) return;
     if(n.matches("del,button,svg,img,script,style,ul,ol,.copiar,.ampliar")) return;
     if(n.matches("[data-tex]")){
+      vozFormulasVoz.push(n.dataset.voz || "");
       s += " " + VOZ_FORMULA + (vozFormulas.push(n.dataset.tex) - 1) + VOZ_FIN + " ";
       return;
     }
@@ -6660,7 +6712,7 @@ function vozRecolectar(raiz, dest){
     }else if(el.classList.contains("bloque-codigo") || tag === "PRE"){
       dest.push({el, tipo: "codigo"});
     }else if(el.classList.contains("mathblock")){
-      dest.push({el, tipo: "formula", tex: el.dataset.tex || ""});
+      dest.push({el, tipo: "formula", tex: el.dataset.tex || "", voz: el.dataset.voz || ""});
     }else if(el.classList.contains("diagram")){
       dest.push({el, tipo: "diagrama"});
     }else if(el.classList.contains("chart")){
@@ -6681,6 +6733,19 @@ function vozIdiomaDe(texto){
   return es === en ? IDIOMA : (es > en ? "es" : "en");
 }
 
+// Último lugar, hasta `limite`, donde empieza alguno de los `patrones` y que no
+// está dentro de «…»: cortar adentro dejaría la comilla abierta en un fragmento
+// y cerrada en el otro (las «…» marcan lo que va junto en una descripción hablada).
+function vozUltimoCorte(f, limite, patrones){
+  let dentro = 0, mejor = -1;
+  for(let i = 0; i <= limite && i < f.length; i++){
+    if(f[i] === "«") dentro++;
+    else if(f[i] === "»") dentro = Math.max(0, dentro - 1);
+    else if(!dentro && patrones.some(p => f.startsWith(p, i))) mejor = i;
+  }
+  return mejor;
+}
+
 // Parte el texto en fragmentos de entre ~24 y ~200 caracteres, cortando donde
 // termina una oración (o, si es muy larga, en una coma).
 function vozPartir(texto){
@@ -6689,10 +6754,10 @@ function vozPartir(texto){
   for(let f of frases){
     f = f.trim();
     while(f.length > VOZ_FRAGMENTO_MAX){
-      let corte = Math.max(f.lastIndexOf(", ", VOZ_FRAGMENTO_MAX),
-                           f.lastIndexOf("; ", VOZ_FRAGMENTO_MAX),
-                           f.lastIndexOf(": ", VOZ_FRAGMENTO_MAX));
-      if(corte < VOZ_FRAGMENTO_MAX * 0.4) corte = f.lastIndexOf(" ", VOZ_FRAGMENTO_MAX);
+      let corte = vozUltimoCorte(f, VOZ_FRAGMENTO_MAX, [", ", "; ", ": "]);
+      if(corte < VOZ_FRAGMENTO_MAX * 0.4) corte = vozUltimoCorte(f, VOZ_FRAGMENTO_MAX, [" "]);
+      // Si todo lo que hay está dentro de «…», se corta igual donde se pueda.
+      if(corte <= 0) corte = f.lastIndexOf(" ", VOZ_FRAGMENTO_MAX);
       if(corte <= 0) corte = VOZ_FRAGMENTO_MAX;
       trozos.push(f.slice(0, corte + 1).trim());
       f = f.slice(corte + 1).trim();
@@ -7642,7 +7707,7 @@ function vozFinalizar(e, T){
   switch(e.tipo){
     case "texto":
       texto = e.texto.replace(VOZ_RE_FORMULA, (m, i) =>
-        (i !== "" && vozDecirFormula(vozFormulas[+i], voz.idioma)) || T.vozDiceFormula)
+        (i !== "" && (vozFormulasVoz[+i] || vozDecirFormula(vozFormulas[+i], voz.idioma))) || T.vozDiceFormula)
         .replace(/\s+([.,;:!?])/g, "$1")
         // Un "+" o un "=" suelto en la prosa: cada voz lo resuelve a su manera
         // (o lo calla), así que se lo dice igual que dentro de una fórmula.
@@ -7661,7 +7726,7 @@ function vozFinalizar(e, T){
     case "codigo":      texto = T.vozDiceCodigo; break;
     case "formula": {
       // Una fórmula que se pudo decir va sola; el aviso "Fórmula." queda para la que no.
-      const dicha = e.tex ? vozDecirFormula(e.tex, voz.idioma) : null;
+      const dicha = e.voz || (e.tex ? vozDecirFormula(e.tex, voz.idioma) : null);
       texto = dicha || T.vozDiceFormula.charAt(0).toUpperCase() + T.vozDiceFormula.slice(1) + ".";
       break;
     }
@@ -8369,6 +8434,7 @@ function vozIniciar(){
 
   const crudo = [];
   vozFormulas = [];
+  vozFormulasVoz = [];
   vozRecolectar($("doc"), crudo);
   voz.idioma = vozIdiomaDe(
     crudo.filter(e => e.tipo === "texto").map(e => e.texto).join(" ").slice(0, 4000));

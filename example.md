@@ -708,6 +708,23 @@ see below). What it says for each thing:
 | Charts | the type and title and, for each series, its values if there are few or, if there are many, where it starts, where it ends, the maximum, the minimum and the trend; for a pie, the percentage of each slice |
 | Images | their alt text |
 
+If a formula is said badly, write how it is pronounced and the reader says that
+instead of working it out itself. The description is not shown on screen. In a
+block it goes on a line that starts with `%voz:`; in an inline formula, in
+braces right after it (`$x^2$ {voz: x squared}`); and in a one-line `$$...$$`,
+also after it, with the braces. Formulas without a description are read as
+before.
+
+```text
+$$
+%voz: n minus two times n minus one equals one
+(n-2)(n-1) = 1
+$$
+```
+To make something be said together, or to mark where the voice should breathe,
+put it between «angle quotes» (`« »`): the reader never splits a long sentence
+inside them. For example: `up to capital n of «a sub m times y of n plus m»,
+equals`.
 The voice's language comes from the document, not the interface: a file in
 English is read by an English voice even if the reader is in Spanish.
 

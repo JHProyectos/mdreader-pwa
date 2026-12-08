@@ -709,6 +709,22 @@ mejorada, más abajo). Qué dice de cada cosa:
 | Gráficos | el tipo y el título y, de cada serie, sus valores si son pocos o, si son muchos, dónde empieza, dónde termina, el máximo, el mínimo y la tendencia; en una torta, el porcentaje de cada porción |
 | Imágenes | su texto descriptivo |
 
+Si una fórmula se dice mal, escribí cómo se pronuncia y el lector lee eso en
+vez de armarla solo. La descripción no se ve en pantalla. En un bloque va en una
+línea que empieza con `%voz:`; en una fórmula en línea, entre llaves y pegada
+detrás (`$x^2$ {voz: x cuadrado}`); y en un `$$...$$` de una sola línea, también
+detrás, con las llaves. Las fórmulas sin descripción se leen como siempre.
+
+```text
+$$
+%voz: ene menos dos por ene menos uno es igual a uno
+(n-2)(n-1) = 1
+$$
+```
+Para que algo se diga junto, o para marcar dónde la voz tiene que respirar,
+encerralo entre «comillas angulares» (`« »`): el lector no corta una frase larga
+adentro de ellas. Por ejemplo: `hasta ene mayúscula de «a sub eme por i griega de
+ene más eme», igual a`.
 El idioma de la voz sale del documento, no de la interfaz: un archivo en inglés
 se lee con una voz en inglés aunque el lector esté en español.
 
